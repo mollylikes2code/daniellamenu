@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Bi-Fold Menu (Editable)</title>
+<style>
+  /* ---------- Page setup ---------- */
+  @page { size: 10in 8in; margin: 0.4in; }
+  @media print { .no-print{display:none!important;} .page{break-after:page;} }
+
+  :root{
+    --gap:0.25in; --panel-pad:0.3in; --col-gap:0.2in;
+    --font:system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --accent:#C59D5F; --ink:#222;
+  }
+  html,body{margin:0;font-family:var(--font);color:var(--ink);}
+  .toolbar.no-print{
+    position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:8px;
+    padding:10px 12px;background:#fff;border-bottom:1px solid #ddd;justify-content:center;
+  }
+  .toolbar button,.toolbar label{
+    padding:8px 12px;border:1px solid #ccc;background:#fff;border-radius:8px;cursor:pointer;
+  }
+  .toolbar input[type="file"]{display:none;}
+
+  /* ---------- Sheets ---------- */
+  .sheet{
+    width:10in;height:8in;box-sizing:border-box;margin:0 auto;background:#fff;
+    display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);padding:var(--gap);position:relative;
+  }
+  .fold-guide{
+    position:absolute;top:var(--gap);bottom:var(--gap);left:calc(50% - .5px);width:1px;
+    background:repeating-linear-gradient(to bottom, rgba(0,0,0,.25), rgba(0,0,0,.25) 6px, transparent 6px, transparent 12px);
+  }
+
+  /* ---------- Panels & columns ---------- */
+  .panel{
+    border:2px dashed rgba(0,0,0,.25);border-radius:8px;padding:var(--panel-pad);
+    display:flex;flex-direction:column;gap:0.15in;
+  }
+  .panel.twocol{display:grid;grid-template-columns:1fr 1fr;gap:var(--col-gap);}
+  .panel.twocol .col{display:flex;flex-direction:column;gap:0.15in;}
+
+  /* Equalize vertical space for sections (stretch boxes) */
+  .panel.twocol.equalize .section{ flex:1; } /* stretch like before */
+
+  /* ---------- Sections (with centered body) ---------- */
+  .section{
+    position:relative;
+    border:1.5px dashed rgba(0,0,0,.2);border-radius:6px;padding:0.12in;min-height:1.1in;
+    display:flex;flex-direction:column;  /* header + body */
+  }
+  .section[contenteditable="true"]{outline:2px solid rgba(197,157,95,.35);}
+  .section h3{
+    margin:0 0 6px;font-size:18px;border-bottom:2px solid var(--accent);padding-bottom:2px;
+  }
+  /* The body fills remaining height and centers its content vertically */
+  .section .body{
+    flex:1;display:flex;align-items:center;justify-content:center;
+    text-align:center;
+  }
+
+  .text{font-size:14px;color:#555;white-space:pre-wrap;}
+  .brand{text-align:center;margin-bottom:0.1in;}
+  .brand h1{margin:0;font-size:32px;letter-spacing:.08em;}
+  .accent{color:var(--accent);}
+  .muted{font-size:12px;color:#777;text-align:center;}
+
+  /* Add/Delete controls (edit-only) */
+  .add-btn{display:none;align-self:center;font-size:12px;}
+  .editing .add-btn{display:inline-block;}
+  .editing .section,[contenteditable="true"]{cursor:text;}
+
+  .del-btn{
+    display:none; position:absolute; top:6px; right:6px;
+    font-size:11px; line-height:1; padding:4px 6px;
+    border:1px solid #c33; background:#fff; color:#c33;
+    border-radius:6px; cursor:pointer;
+  }
+  .editing .del-btn{ display:inline-block; }
+
+  /* --- (Optional) guides toggle & print rules ---
+     If you added the guides toggle earlier, keep those rules here.
+     Printing already hides borders due to @media print above. */
+</style>
+</head>
+<body>
+
+<!-- Controls -->
+<div class="toolbar no-print">
+  <button id="toggleEdit">Enter Edit Mode</button>
+  <button onclick="save()">Save</button>
+  <button onclick="load()">Load</button>
+  <button onclick="downloadJSON()">Download JSON</button>
+  <label>
+    Upload JSON <input id="fileInput" type="file" accept=".json" onchange="uploadJSON(event)">
+  </label>
+  <button onclick="window.print()">Print</button>
+</div>
+
+<!-- OUTSIDE (Back | Front) -->
+<section class="sheet outside page">
+  <div class="fold-guide"></div>
+
+  <article class="panel back">
+    <div class="brand"><h1 contenteditable="false"><span class="accent">Back</span> Cover</h1></div>
+    <div class="section" contenteditable="false" data-key="outside.back.info">
+      <h3>Info</h3>
+      <div class="body"><div class="text">text text text</div></div>
+      <button type="button" class="del-btn">Delete</button>
+    </div>
+    <button class="add-btn" onclick="addSection(this)">+ Add Section</button>
+    <div class="muted">Tip: Edit ▶ Save ▶ Print</div>
+  </article>
+
+  <article class="panel front">
+    <div class="brand"><h1 contenteditable="false"><span class="accent">Front</span> Cover</h1></div>
+    <div class="section" contenteditable="false" data-key="outside.front.highlights">
+      <h3>Highlights</h3>
+      <div class="body"><div class="text">text text text</div></div>
+      <button type="button" class="del-btn">Delete</button>
+    </div>
+    <button class="add-btn" onclick="addSection(this)">+ Add Section</button>
+  </article>
+</section>
+
+<!-- INSIDE (Left | Right) -->
+<section class="sheet inside">
+  <div class="fold-guide"></div>
+
+  <!-- Inside Left -->
+  <article class="panel inside-left twocol equalize" data-colcount="2">
+    <div class="col" data-col="L1">
+      <div class="section" contenteditable="false" data-key="inside.left.col1.seafood">
+        <h3>Seafood</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <div class="section" contenteditable="false" data-key="inside.left.col1.vegetarian">
+        <h3>Vegetarian</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <button class="add-btn" onclick="addSection(this)">+ Add Section</button>
+    </div>
+    <div class="col" data-col="L2">
+      <div class="section" contenteditable="false" data-key="inside.left.col2.specials">
+        <h3>Specials</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <div class="section" contenteditable="false" data-key="inside.left.col2.other">
+        <h3>Other</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <button class="add-btn" onclick="addSection(this)">+ Add Section</button>
+    </div>
+  </article>
+
+  <!-- Inside Right -->
+  <article class="panel inside-right twocol equalize" data-colcount="2">
+    <div class="col" data-col="R1">
+      <div class="section" contenteditable="false" data-key="inside.right.col1.meat">
+        <h3>Meat</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <div class="section" contenteditable="false" data-key="inside.right.col1.veggie">
+        <h3>Veggie</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <button class="add-btn" onclick="addSection(this)">+ Add Section</button>
+    </div>
+    <div class="col" data-col="R2">
+      <div class="section" contenteditable="false" data-key="inside.right.col2.desserts">
+        <h3>Desserts</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <div class="section" contenteditable="false" data-key="inside.right.col2.beverages">
+        <h3>Beverages</h3>
+        <div class="body"><div class="text">text text text</div></div>
+        <button type="button" class="del-btn">Delete</button>
+      </div>
+      <button class="add-btn" onclick="addSection(this)">+ Add Section</button>
+    </div>
+  </article>
+</section>
+
+<script>
+/* ---------- Edit mode toggle ---------- */
+const toggleBtn = document.getElementById('toggleEdit');
+toggleBtn.addEventListener('click', () => {
+  document.body.classList.toggle('editing');
+  const editing = document.body.classList.contains('editing');
+  toggleBtn.textContent = editing ? 'Exit Edit Mode' : 'Enter Edit Mode';
+  document.querySelectorAll('.section, .brand h1').forEach(el => {
+    el.setAttribute('contenteditable', editing ? 'true' : 'false');
+  });
+  refreshSectionControls();
+});
+
+/* ---------- Add section (works in columns or simple panels) ---------- */
+function addSection(btn){
+  const container = btn.closest('.col') || btn.closest('.panel'); // support covers
+  const s = document.createElement('div');
+  s.className = 'section';
+  s.setAttribute('contenteditable','true');
+  s.dataset.key = 'custom.' + crypto.randomUUID();
+  s.innerHTML = `
+    <h3>New Section</h3>
+    <div class="body"><div class="text">text text text</div></div>
+    <button type="button" class="del-btn">Delete</button>
+  `;
+  container.insertBefore(s, btn);
+  refreshSectionControls();
+}
+
+/* ---------- Persistence (localStorage) ---------- */
+const KEY = 'menu_bifold_v1';
+
+function getData(){
+  const blocks = [...document.querySelectorAll('[data-key]')].map(el => ({
+    key: el.dataset.key,
+    html: el.innerHTML
+  }));
+  return { blocks };
+}
+
+function setData(data){
+  if(!data || !data.blocks) return;
+  const map = new Map(data.blocks.map(b => [b.key, b.html]));
+  document.querySelectorAll('[data-key]').forEach(el => {
+    if(map.has(el.dataset.key)) el.innerHTML = map.get(el.dataset.key);
+  });
+  data.blocks.forEach(b => {
+    if(!document.querySelector(`[data-key="${b.key}"]`) && b.key.startsWith('custom.')){
+      const cols = [...document.querySelectorAll('.col')];
+      const target = cols.sort((a,b)=>a.scrollHeight-b.scrollHeight)[0] || document.querySelector('.panel.back');
+      const s = document.createElement('div');
+      s.className = 'section';
+      s.dataset.key = b.key;
+      s.innerHTML = b.html;
+      const addHere = target.querySelector('.add-btn') || target.lastElementChild;
+      target.insertBefore(s, addHere);
+    }
+  });
+  refreshSectionControls();
+}
+
+function save(){
+  localStorage.setItem(KEY, JSON.stringify(getData()));
+  alert('Saved!');
+}
+
+function load(){
+  const raw = localStorage.getItem(KEY);
+  if(!raw) return alert('Nothing saved yet.');
+  try{ setData(JSON.parse(raw)); alert('Loaded!'); }
+  catch(e){ alert('Load failed: ' + e.message); }
+}
+
+/* ---------- Import/Export JSON ---------- */
+function downloadJSON(){
+  const blob = new Blob([JSON.stringify(getData(),null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), {href:url, download:'menu.json'});
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+function uploadJSON(e){
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => { try{ setData(JSON.parse(reader.result)); alert('Imported!'); }
+                          catch(err){ alert('Invalid JSON'); } };
+  reader.readAsText(file);
+}
+
+/* ---------- Delete controls ---------- */
+function refreshSectionControls(){
+  const editing = document.body.classList.contains('editing');
+  document.querySelectorAll('.section').forEach(sec=>{
+    // ensure a delete button exists
+    let btn = sec.querySelector('.del-btn');
+    if(!btn){
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'del-btn';
+      btn.textContent = 'Delete';
+      sec.prepend(btn);
+    }
+    // bind click once
+    if(!btn.dataset.bound){
+      btn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        const col = sec.closest('.col');
+        const count = col ? col.querySelectorAll('.section').length
+                          : sec.parentElement.querySelectorAll('.section').length;
+        if(count <= 1){
+          alert('Keep at least one section in this area.');
+          return;
+        }
+        if(confirm('Delete this section?')) sec.remove();
+      });
+      btn.dataset.bound = '1';
+    }
+    // editability
+    sec.setAttribute('contenteditable', editing ? 'true' : 'false');
+  });
+}
+
+document.addEventListener('DOMContentLoaded', refreshSectionControls);
+</script>
+</body>
+</html>
